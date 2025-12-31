@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數數看小車車</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto+Sans+TC', sans-serif;
+            touch-action: manipulation;
+            background-color: #f0f9ff;
+        }
+
+        .car-item {
+            transition: all 0.3s ease;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
+        }
+
+        .option-btn {
+            transition: transform 0.1s active, background-color 0.2s;
+        }
+
+        .option-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 答對動畫 */
+        @keyframes bounce-in {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+
+        .animate-bounce-in {
+            animation: bounce-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 答錯震動 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .shake {
+            animation: shake 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 overflow-hidden">
+
+    <!-- 分數與標題 -->
+    <div class="w-full max-w-md flex justify-between items-center mt-4">
+        <h1 class="text-2xl font-bold text-blue-600">數數看有幾台車？</h1>
+        <div class="bg-white px-4 py-2 rounded-full shadow-md border-2 border-blue-200">
+            <span class="text-gray-600 font-bold">分數: </span>
+            <span id="score" class="text-xl text-orange-500 font-black">0</span>
+        </div>
+    </div>
+
+    <!-- 車子顯示區域 -->
+    <div id="game-display" class="flex-grow flex items-center justify-center w-full max-w-2xl my-8">
+        <div id="car-container" class="flex flex-wrap justify-center items-center gap-4 p-6 bg-white rounded-3xl shadow-inner border-4 border-dashed border-blue-100 min-h-[300px] w-full">
+            <!-- 車子會在這裡動態生成 -->
+        </div>
+    </div>
+
+    <!-- 訊息提示 -->
+    <div id="message" class="h-8 text-xl font-bold mb-4 opacity-0 transition-opacity duration-300">
+        <!-- 答對或答錯的文字 -->
+    </div>
+
+    <!-- 下方三個大選項 -->
+    <div class="w-full max-w-md grid grid-cols-3 gap-4 mb-8">
+        <button onclick="checkAnswer(0)" id="opt-0" class="option-btn bg-white border-4 border-blue-400 hover:bg-blue-50 text-4xl font-black text-blue-600 py-8 rounded-2xl shadow-lg focus:outline-none">
+            ?
+        </button>
+        <button onclick="checkAnswer(1)" id="opt-1" class="option-btn bg-white border-4 border-green-400 hover:bg-green-50 text-4xl font-black text-green-600 py-8 rounded-2xl shadow-lg focus:outline-none">
+            ?
+        </button>
+        <button onclick="checkAnswer(2)" id="opt-2" class="option-btn bg-white border-4 border-purple-400 hover:bg-purple-50 text-4xl font-black text-purple-600 py-8 rounded-2xl shadow-lg focus:outline-none">
+            ?
+        </button>
+    </div>
+
+    <script>
+        const carEmojis = ['🚗', '🚕', '🚙', '🚌', '🚎', '🏎️', '🚓', '🚑', '🚒', '🚐', '🚚', '🚛'];
+        let currentCount = 0;
+        let score = 0;
+        let options = [];
+        let isProcessing = false;
+
+        function initGame() {
+            if (isProcessing) return;
+            
+            const container = document.getElementById('car-container');
+            const messageEl = document.getElementById('message');
+            
+            // 重置狀態
+            messageEl.classList.add('opacity-0');
+            container.innerHTML = '';
+            
+            // 隨機生成 1-10 台車
+            currentCount = Math.floor(Math.random() * 10) + 1;
+            
+            // 隨機選一個車子款式
+            const randomCar = carEmojis[Math.floor(Math.random() * carEmojis.length)];
+
+            // 生成車子圖片 (使用 Emoji 模擬圖片)
+            for (let i = 0; i < currentCount; i++) {
+                const carDiv = document.createElement('div');
+                carDiv.className = 'car-item text-6xl md:text-7xl animate-bounce-in';
+                carDiv.style.animationDelay = `${i * 0.05}s`;
+                carDiv.innerHTML = randomCar;
+                container.appendChild(carDiv);
+            }
+
+            // 生成選項
+            generateOptions();
+        }
+
+        function generateOptions() {
+            options = [currentCount];
+            
+            // 生成另外兩個不重複的隨機錯誤答案
+            while (options.length < 3) {
+                let wrongAns = Math.floor(Math.random() * 10) + 1;
+                if (!options.includes(wrongAns)) {
+                    options.push(wrongAns);
+                }
+            }
+
+            // 洗牌選項
+            options.sort(() => Math.random() - 0.5);
+
+            // 更新按鈕文字
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`opt-${i}`).innerText = options[i];
+                document.getElementById(`opt-${i}`).classList.remove('shake');
+            }
+        }
+
+        function checkAnswer(index) {
+            if (isProcessing) return;
+
+            const selected = options[index];
+            const messageEl = document.getElementById('message');
+            const btn = document.getElementById(`opt-${index}`);
+
+            if (selected === currentCount) {
+                // 答對
+                isProcessing = true;
+                score += 10;
+                document.getElementById('score').innerText = score;
+                
+                messageEl.innerText = "✨ 答對了！好棒喔！ ✨";
+                messageEl.className = "h-8 text-xl font-bold mb-4 text-green-500 opacity-100";
+                
+                // 撒小亮點感
+                btn.classList.add('bg-green-100');
+                
+                setTimeout(() => {
+                    btn.classList.remove('bg-green-100');
+                    isProcessing = false;
+                    initGame();
+                }, 1500);
+            } else {
+                // 答錯
+                messageEl.innerText = "❌ 不對喔，再數一次！";
+                messageEl.className = "h-8 text-xl font-bold mb-4 text-red-500 opacity-100";
+                btn.classList.add('shake');
+                
+                // 震動後移除類別以便下次觸發
+                setTimeout(() => {
+                    btn.classList.remove('shake');
+                }, 300);
+            }
+        }
+
+        // 初始啟動
+        window.onload = initGame;
+    </script>
+</body>
+</html>
